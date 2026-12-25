@@ -20,10 +20,21 @@ test("ChatGPT registration, consent, PKCE, tools, refresh and revocation", async
     const base = "http://127.0.0.1:" + String(port).trim();
     const origin = "https://custom-tuner.up.railway.app",
       resource = origin + "/mcp";
-    const headers = {
-      authorization: "Basic " + Buffer.from("truck:" + pw).toString("base64"),
-      "X-Run-Notebook": "1",
-    };
+    const headers = { "X-Run-Notebook": "1" };
+    const login = (url, password) =>
+      fetch(url + "/login", {
+        method: "POST",
+        headers: { origin: "https://custom-tuner.up.railway.app" },
+        redirect: "manual",
+        body: new URLSearchParams({ password }),
+      });
+    async function signIn(url) {
+      const r = await login(url, pw);
+      assert.equal(r.status, 303);
+      const cookie = r.headers.get("set-cookie");
+      assert.match(cookie, /HttpOnly; Secure; SameSite=Lax/);
+      headers.cookie = cookie.split(";")[0];
+    }
     const redirect_uri = "https://chatgpt.com/connector/oauth/example_test";
     const register = (uri) =>
       fetch(base + "/register", {
@@ -63,7 +74,8 @@ test("ChatGPT registration, consent, PKCE, tools, refresh and revocation", async
         code_challenge,
         code_challenge_method: "S256",
       });
-    assert.equal((await fetch(auth)).status, 401);
+    assert.match(await (await fetch(auth)).text(), /name=password/);
+    await signIn(base);
     const page = await (
       await fetch(auth, { headers, redirect: "manual" })
     ).text();

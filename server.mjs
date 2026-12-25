@@ -1,6 +1,11 @@
 import { bridge } from "./bridge.mjs";
 import http from "node:http";
-import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
+import {
+  randomUUID,
+  randomBytes,
+  timingSafeEqual,
+  createHash,
+} from "node:crypto";
 import {
   readFile,
   writeFile,
@@ -15,6 +20,27 @@ const {
   RAILWAY_VOLUME_MOUNT_PATH: dir,
   PORT = 3000,
 } = process.env;
+const publicFiles = new Map();
+for (const [url, path, type] of [
+  ["/tuning/home.css", "home.css", "text/css"],
+  ["/theme.css", "theme.css", "text/css"],
+  ["/cummins.svg", "cummins.svg", "image/svg+xml"],
+  ["/flatbed.webp", "truck.webp", "image/webp"],
+  [
+    "/race.woff2",
+    "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2",
+    "font/woff2",
+  ],
+  [
+    "/font-license",
+    "node_modules/@fontsource/barlow-condensed/LICENSE",
+    "text/plain",
+  ],
+])
+  publicFiles.set(url, [await readFile(new URL(path, import.meta.url)), type]);
+for (const asset of ["/cummins.svg", "/flatbed.webp", "/race.woff2"])
+  publicFiles.set("/tuning" + asset, publicFiles.get(asset));
+const home = await readFile(new URL("home.html", import.meta.url), "utf8");
 const issues = [];
 if (!pw) issues.push("Set INBOX_PASSWORD in the Railway service variables.");
 if (!dir)
@@ -32,7 +58,7 @@ else {
 }
 if (issues.length)
   console.error("SETUP REQUIRED. Inbox locked. " + issues.join(" "));
-else console.error("Run Notebook ready. Storage write check passed.");
+else console.error("4F Custom Tuning ready. Storage write check passed.");
 const source = async (name) => readFile(new URL(name, import.meta.url), "utf8");
 const parser =
   (await source("node_modules/papaparse/papaparse.min.js")) +
@@ -47,7 +73,9 @@ const page = (await source("index.html"))
   .replace("/*WORKBENCH*/", () => workbench);
 const guide = await source("docs/analysis.md");
 const hash = (x) => createHash("sha256").update(x).digest();
-const auth = hash("Basic " + Buffer.from("truck:" + pw).toString("base64"));
+const auth = hash(pw || ""),
+  sessions = new Map(),
+  loginPage = await source("login.html");
 const limit = 64 * 1024 * 1024;
 const valid = (n) =>
   /^[a-z0-9][a-z0-9_. ()-]{0,119}\.(csv|tsv|txt|hpl|hpt)$/i.test(n);
@@ -64,7 +92,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
-  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Referrer-Policy", "same-origin");
   try {
     if (req.url === "/health")
       return send(200, issues.length ? "setup required" : "ok");
@@ -75,29 +103,125 @@ const server = http.createServer(async (req, res) => {
       );
     if (req.url === "/ready") return send(200, "ready");
     const route = req.url.split("?")[0];
+    if ((route === "/" || route === "/tuning") && req.method === "GET") {
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+      );
+      return send(
+        200,
+        home.replaceAll(
+          "__PORTAL__",
+          route === "/"
+            ? "/portal"
+            : "https://custom-tuner.up.railway.app/portal",
+        ),
+        "text/html; charset=utf-8",
+      );
+    }
+    if (publicFiles.has(route) && req.method === "GET") {
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return send(200, ...publicFiles.get(route));
+    }
     if (
       ["/mcp", "/register", "/token", "/revoke"].includes(route) ||
       route.startsWith("/.well-known/")
     )
       return assistant(req, res);
-    const challenge = () => {
-      res.setHeader("WWW-Authenticate", 'Basic realm="3500"');
-      return send(401);
-    };
-    const supplied = req.headers.authorization;
-    if (!supplied) return challenge();
     const now = Date.now();
-    while (failures.length && failures[0] <= now - windowMs) failures.shift();
-    if (failures.length >= 10) {
+    for (const [id, until] of sessions) if (until <= now) sessions.delete(id);
+    const id = req.headers.cookie?.match(
+      /(?:^|; *)__Host-fourf=([a-f0-9]{64})(?:;|$)/,
+    )?.[1];
+    const cookie = (value, seconds) =>
       res.setHeader(
-        "Retry-After",
-        String(Math.ceil((failures[0] + windowMs - now) / 1000)),
+        "Set-Cookie",
+        "__Host-fourf=" +
+          value +
+          "; Path=/; Max-Age=" +
+          seconds +
+          "; HttpOnly; Secure; SameSite=Lax",
       );
-      return send(429, "Too many failed sign-ins. Wait a minute and retry.");
+    const redirect = (path) => {
+      res.setHeader("Location", path);
+      return send(303);
+    };
+    const login = (next, error = "", code = 200) => {
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      );
+      return send(
+        code,
+        loginPage
+          .replace("__ERROR__", error ? "<p>" + error + "</p>" : "")
+          .replace("__NEXT__", () => encodeURIComponent(next)),
+        "text/html; charset=utf-8",
+      );
+    };
+    if (route === "/login" || route === "/logout") {
+      if (req.method !== "POST") return send(405);
+      if (
+        req.headers.origin !== "https://custom-tuner.up.railway.app" &&
+        !(
+          req.headers.origin === "http://localhost:" + server.address().port &&
+          !process.env.RAILWAY_ENVIRONMENT_ID
+        )
+      )
+        return send(403);
+      if (route === "/logout") {
+        sessions.delete(id);
+        cookie("", 0);
+        return redirect("/");
+      }
+      if (
+        !req.headers["content-type"]?.startsWith(
+          "application/x-www-form-urlencoded",
+        )
+      )
+        return send(415);
+      while (failures.length && failures[0] <= now - windowMs) failures.shift();
+      if (failures.length >= 10) {
+        res.setHeader(
+          "Retry-After",
+          String(Math.ceil((failures[0] + windowMs - now) / 1000)),
+        );
+        return login(
+          "/portal",
+          "Too many attempts. Try again in one minute.",
+          429,
+        );
+      }
+      let bytes = 0,
+        parts = [];
+      for await (const part of req) {
+        bytes += part.length;
+        if (bytes > 24576) return send(413);
+        parts.push(part);
+      }
+      const form = new URLSearchParams(Buffer.concat(parts).toString("utf8"));
+      const target = decodeURIComponent(form.get("next") || "/");
+      const next = /^\/authorize\?[\x21-\x7e]+$/.test(target)
+        ? target
+        : "/portal";
+      if (!timingSafeEqual(auth, hash(form.get("password") || ""))) {
+        failures.push(now);
+        return login(next, "Incorrect password. Try again.", 401);
+      }
+      sessions.delete(id);
+      if (sessions.size >= 64) sessions.delete(sessions.keys().next().value);
+      const key = randomBytes(32).toString("hex");
+      sessions.set(key, now + 43200000);
+      cookie(key, 43200);
+      return redirect(next);
     }
-    if (!timingSafeEqual(auth, hash(supplied))) {
-      failures.push(now);
-      return challenge();
+    if (!sessions.has(id)) {
+      if (
+        req.method === "GET" &&
+        (route === "/portal" || route === "/authorize")
+      )
+        return login(req.url);
+      return send(401, "Sign in again to continue.");
     }
     if (
       route === "/authorize" ||
@@ -107,7 +231,7 @@ const server = http.createServer(async (req, res) => {
     )
       return assistant(req, res);
     if (route === "/guide") return send(200, guide);
-    if (route === "/" && req.method === "GET")
+    if (route === "/portal" && req.method === "GET")
       return send(200, page, "text/html; charset=utf-8");
     if (!req.headers["x-run-notebook"] || !req.url.startsWith("/inbox"))
       return send(403);

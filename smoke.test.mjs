@@ -9,10 +9,21 @@ import { randomUUID } from "node:crypto";
 test("private persistent inbox", async () => {
   const dir = await mkdtemp(join(tmpdir(), "inbox-")),
     pw = randomUUID().slice(0, 10);
-  const headers = {
-    authorization: "Basic " + Buffer.from("truck:" + pw).toString("base64"),
-    "X-Run-Notebook": "1",
-  };
+  const headers = { "X-Run-Notebook": "1" };
+  const login = (url, password) =>
+    fetch(url + "/login", {
+      method: "POST",
+      headers: { origin: "https://custom-tuner.up.railway.app" },
+      redirect: "manual",
+      body: new URLSearchParams({ password }),
+    });
+  async function signIn(url) {
+    const r = await login(url, pw);
+    assert.equal(r.status, 303);
+    const cookie = r.headers.get("set-cookie");
+    assert.match(cookie, /HttpOnly; Secure; SameSite=Lax/);
+    headers.cookie = cookie.split(";")[0];
+  }
   const csv = "Offset,RPM\n0,1000\n1,1100";
   let child;
   async function start() {
@@ -33,33 +44,45 @@ test("private persistent inbox", async () => {
     assert.equal((await fetch(url + "/health")).status, 200);
     assert.equal((await fetch(url + "/ready")).status, 200);
     assert.equal((await fetch(url + "/inbox")).status, 401);
+    const publicPage = await (await fetch(url)).text();
+    assert.match(publicPage, /href="\/portal"/);
+    assert.doesNotMatch(publicPage, /name=password|Run files/);
+    assert.equal((await fetch(url + "/tuning/inbox")).status, 401);
+    const page = await fetch(url + "/portal");
+    assert.equal(page.headers.has("www-authenticate"), false);
+    assert.match(await page.text(), /name=password/);
+    await signIn(url);
     assert.equal(
       (
         await fetch(url + "/inbox", {
-          headers: { authorization: headers.authorization },
+          headers: { cookie: headers.cookie },
         })
       ).status,
       403,
     );
-    assert.match(await (await fetch(url, { headers })).text(), /Private inbox/);
+    assert.match(
+      await (await fetch(url + "/portal", { headers })).text(),
+      /Run files/,
+    );
     const put = (name) =>
       fetch(url + "/inbox/" + name, { method: "POST", headers, body: csv });
     assert.equal((await put("test.csv")).status, 201);
     assert.equal((await put("test.csv")).status, 409);
     assert.equal((await put("..%2Ftest.csv")).status, 400);
-    const wrong = {
-      headers: {
-        authorization:
-          "Basic " + Buffer.from("truck:incorrect").toString("base64"),
-      },
-    };
+    await fetch(url + "/logout", {
+      method: "POST",
+      headers: { ...headers, origin: "https://custom-tuner.up.railway.app" },
+      redirect: "manual",
+    });
+    assert.equal((await fetch(url + "/inbox", { headers })).status, 401);
     for (let i = 0; i < 10; i++)
-      assert.equal((await fetch(url, wrong)).status, 401);
-    const blocked = await fetch(url, wrong);
+      assert.equal((await login(url, "incorrect")).status, 401);
+    const blocked = await login(url, "incorrect");
     assert.equal(blocked.status, 429);
     assert.ok(Number(blocked.headers.get("retry-after")) > 0);
     await stop();
     url = await start();
+    await signIn(url);
     assert.equal(
       (await (await fetch(url + "/inbox", { headers })).json())[0].name,
       "test.csv",
