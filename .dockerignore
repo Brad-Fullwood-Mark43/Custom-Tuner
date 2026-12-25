@@ -2,3 +2,10 @@
 !index.html
 !server.mjs
 !Dockerfile
+!engine.cjs
+!bridge.mjs
+!workbench.js
+!package.json
+!package-lock.json
+!docs/
+!docs/analysis.md

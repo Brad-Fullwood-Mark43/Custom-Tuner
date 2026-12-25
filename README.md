@@ -18,6 +18,23 @@ HPL files are for storage and download. HPT supports file identification and dow
 
 ## Tests
 
-Run `node --test smoke.test.mjs` on Node 24. Tests use a temporary directory and synthetic CSV. No vehicle files or account credentials required.
+Run `npm ci --ignore-scripts` and `npm test` on Node 24. Tests use a temporary directory and synthetic CSV. No vehicle files or account credentials required.
 
-The HTML embeds [Papa Parse 5.5.3](https://github.com/mholt/PapaParse/tree/5.5.3) under its included MIT license.
+The HTML embeds [Papa Parse 5.7.2](https://github.com/mholt/PapaParse/tree/5.7.2) under its included MIT license.
+
+## Analysis and assistant access
+
+Run Node 24 and install dependencies using `npm ci --ignore-scripts`. Run `npm test` for the complete suite. The Dockerfile builds from repository root. Only the server, analysis logic, guide and UI ship in the container. The inbox, Garage records, OAuth clients and grants persist on the same Railway volume. Keep it private and back it up. Garage stores an immutable journal of entries and displays the most recent 100 snapshots. Record a previous filename to track lineage. Rollback means retrieving a previously verified file from the inbox and reviewing it in VCM Editor. No automatic writes.
+
+- Driving logs plots original channels and modeled shaft hp if compatible torque and RPM exist.
+- Performance compares paired RPM and pedal bins, calculates tracking error and pulse duration in crank degrees, and exports a JSON report. Review [methods and limitations](docs/analysis.md). No built-in thermal threshold is assumed.
+- Garage holds vehicle details, alerts, revision notes and assistant authorization status. Read the embedded field guide here.
+- Table changes renders an isometric difference plot for blocks up to 120 by 120. Export includes all changed cells as evidence for review, not a calibration.
+
+For supported ChatGPT custom MCP connections choose OAuth and use https://custom-tuner.up.railway.app/mcp . Enter the app login only on the Railway origin. Authorize only your own ChatGPT connection. This single-user server accepts ChatGPT callbacks only. The OAuth issuer and consent origin are tied to this deployment. Access tokens expire after one hour and rotating refresh tokens after 30 days without use. Revoke all grants in Garage before changing owners or after losing a device. A password change by itself does not invalidate existing grants.
+
+Read-only MCP tools: list_logs, list_tunes, get_vehicle_profile, get_history, analyze_log, compare_logs. Metadata lists show up to 200 newest matching files. Analyze CSV or TSV up to 6 MiB, 125000 lines and 4 million fields. Use the browser for larger inputs, shorten logs if necessary. No third-party tuning model or background upload runs in the service.
+
+## Provenance
+
+The JavaScript implementation uses Papa Parse and the Model Context Protocol SDK. See package-lock.json. The field guide lists diagnostic references. Research included akudlacek/cummins_tuning_calc, allantaylor8907/tuneassist, odinnmar/diesel-ecu-workbench, wexcomm/hp-tuners-ai-agent, sakudog/hptuners-antigravity-plugin and johnsontuning/CSV_Log_Viewer_Public_Releases. Their platform-specific calibration values, native-file support claims and software are not embedded in this service.
