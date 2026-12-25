@@ -58,7 +58,7 @@ test("ChatGPT registration, consent, PKCE, tools, refresh and revocation", async
         redirect_uri,
         resource,
         response_type: "code",
-        scope: "notebook.read",
+        scope: "notebook.read offline_access",
         state: "test-state",
         code_challenge,
         code_challenge_method: "S256",

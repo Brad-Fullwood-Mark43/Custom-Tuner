@@ -62,7 +62,7 @@ export function bridge(dir, valid) {
   function check(r, scopes = []) {
     if (r && r.href !== resource)
       throw new InvalidTargetError("Wrong resource");
-    if (scopes.some((x) => x !== scope))
+    if (scopes.some((x) => x !== scope && x !== "offline_access"))
       throw new InvalidScopeError("Only notebook.read is available");
   }
   const provider = {
@@ -165,7 +165,7 @@ export function bridge(dir, valid) {
       issuerUrl: new URL(origin),
       resourceServerUrl: new URL(resource),
       resourceName: "Custom Tuner",
-      scopesSupported: [scope],
+      scopesSupported: [scope, "offline_access"],
     }),
   );
   const history = () =>
