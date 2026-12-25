@@ -183,6 +183,51 @@ export function bridge(dir, valid) {
     ).data || {};
   const schema = z.discriminatedUnion("type", [
     z.object({
+      type: z.literal("comparison"),
+      data: z.object({
+        title: z.string().min(1).max(125),
+        parent: z.string().max(125),
+        tune: z.string().max(125),
+        drive: z.string().max(125),
+        notes: z.string().max(2000),
+        cells: z
+          .array(
+            z.tuple([
+              z.number().positive(),
+              z.number().nonnegative(),
+              z.number().positive(),
+              z.number().nonnegative(),
+            ]),
+          )
+          .min(1)
+          .max(294),
+      }),
+    }),
+    z.object({
+      type: z.literal("observation"),
+      data: z.object({
+        title: z.enum([
+          "No visible smoke",
+          "Brief black puff",
+          "Sustained black smoke",
+          "Other / uncertain",
+        ]),
+        drive: z.string().min(1).max(125),
+        seconds: z.number().min(0).max(86400),
+        notes: z.string().max(500),
+        readings: z
+          .array(
+            z.object({
+              signal: z.string().max(48),
+              unit: z.string().max(24),
+              value: z.number(),
+              time: z.number().nonnegative(),
+            }),
+          )
+          .max(6),
+      }),
+    }),
+    z.object({
       type: z.literal("profile"),
       data: z.object({
         truck: z.string().max(100),
@@ -211,6 +256,14 @@ export function bridge(dir, valid) {
   app.get("/garage", (req, res) =>
     res.json({
       profile: profile(),
+      comparison:
+        JSON.parse(
+          db
+            .prepare(
+              "SELECT body FROM entries WHERE json_extract(body,'$.type')='comparison' ORDER BY id DESC LIMIT 1",
+            )
+            .get()?.body || "null",
+        )?.data || null,
       installed:
         db
           .prepare(

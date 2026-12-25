@@ -87,6 +87,40 @@ test("private persistent inbox", async () => {
     const snapshot = await (await fetch(url + "/garage", { headers })).json();
     assert.equal(snapshot.installed, "Example");
     assert.equal(snapshot.history[0].data.drive, "test.csv");
+    const saveNote = async (type, data) =>
+      (
+        await fetch(url + "/garage", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ type, data }),
+        })
+      ).status;
+    const observation = {
+      title: "No visible smoke",
+      drive: "test.csv",
+      notes: "example",
+      seconds: 0,
+      readings: [],
+    };
+    assert.equal(
+      await saveNote("observation", { ...observation, seconds: -1 }),
+      400,
+    );
+    assert.equal(await saveNote("observation", observation), 201);
+    const comparison = {
+      title: "Test",
+      parent: "original",
+      drive: "test.csv",
+      tune: "test.hpt",
+      notes: "example",
+      cells: [[1000, 1, 20, 20.1]],
+    };
+    assert.equal(await saveNote("comparison", comparison), 201);
+    const saved = await (await fetch(url + "/garage", { headers })).json();
+    assert.deepEqual(saved.comparison, comparison);
+    assert.deepEqual(saved.history[1].data, observation);
+    assert.equal(saved.installed, "Example");
+    assert.equal((await fetch(url + "/garage")).status, 401);
     const put = (name) =>
       fetch(url + "/inbox/" + name, { method: "POST", headers, body: csv });
     assert.equal((await put("test.csv")).status, 201);

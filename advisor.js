@@ -1,6 +1,7 @@
 let drives = [],
   tunes4 = [],
   profileState = {},
+  activeDrive = null,
   report4 = null,
   sequence = 0;
 function go(target) {
@@ -18,6 +19,7 @@ document
   .forEach((b) => (b.onclick = () => go(b.dataset.go)));
 function syncProfile(g) {
   profileState = g;
+  showReference(g.comparison);
   $("accessState").textContent = g.connected ? "Authorized" : "Connect";
   $("truckName").textContent =
     g.profile.truck || $("truckForm").elements.truck.defaultValue;
@@ -123,6 +125,7 @@ $("pickTune").onchange = () => {
 };
 function invalidate() {
   sequence++;
+  activeDrive = null;
   report4 = null;
   $("findings").hidden = true;
   $("progress").textContent = "";
@@ -153,7 +156,7 @@ async function readDrive(name) {
     if (text.includes("�")) text = new TextDecoder("windows-1252").decode(data);
     log = engine.parse(text, name);
   }
-  return engine.analyze(log, 0, truck);
+  return log;
 }
 function openDrive(name) {
   go("advisor");
@@ -203,8 +206,9 @@ async function inspectDrive() {
   $("inspect").disabled = true;
   $("progress").textContent = "Reading recorded channels…";
   try {
-    const run = await readDrive(name),
-      base = ref ? await readDrive(ref) : null;
+    const sourceLog = await readDrive(name),
+      run = engine.analyze(sourceLog, 0, truck),
+      base = ref ? engine.analyze(await readDrive(ref), 0, truck) : null;
     if (id !== sequence) return;
     const comparison = base ? engine.compare(base, run) : null;
     report4 = {
@@ -318,6 +322,8 @@ async function inspectDrive() {
       .map((w) => "<li>" + esc(w) + "</li>")
       .join("");
     $("progress").textContent = "";
+    activeDrive = sourceLog;
+    initObservations();
     $("findings").hidden = false;
     showChecklist();
   } catch (e) {
@@ -333,6 +339,8 @@ $("exportDrive").onclick = () =>
     "4F-drive-report.json",
   );
 function respond4(q) {
+  if (/smoke|soot|opacity/i.test(q))
+    return "The log cannot measure smoke. Use Visible smoke to link a visual observation to nearby sensor readings.";
   const { run, comparison } = report4,
     m = run.metrics;
   const peak = (k) =>
@@ -469,5 +477,153 @@ $("localModel").onclick = async () => {
     session?.destroy();
     button.disabled = false;
     button.textContent = "Ask on-device AI";
+  }
+};
+function showReference(d) {
+  $("refPanel").hidden = !d;
+  if (!d) return;
+  $("refName").textContent = d.title;
+  $("refFiles").textContent = d.parent + " → " + d.tune;
+  $("refNotes").textContent = d.notes;
+  $("refTotal").textContent = d.cells.length + " changed cells · ECM 7565";
+  $("refAnalyze").onclick = () => openDrive(d.drive);
+  const rpm = $("refRpm");
+  rpm.replaceChildren(
+    new Option("All RPM", ""),
+    ...Array.from(new Set(d.cells.map((c) => c[0])), (v) => new Option(v, v)),
+  );
+  rpm.onchange = () => {
+    $("refCells").innerHTML = table(
+      ["RPM", "inHg", "Stock", "Revised", "Change"],
+      d.cells
+        .filter((c) => !rpm.value || +rpm.value === c[0])
+        .map(([r, x, a, b]) => [
+          r,
+          x,
+          a.toFixed(3),
+          b.toFixed(3),
+          ((b / a - 1) * 100).toFixed(2) + "%",
+        ]),
+    );
+  };
+  rpm.onchange();
+}
+function readingsAt(seconds) {
+  const log = activeDrive;
+  if (!log || log.time < 0 || !Number.isFinite(seconds)) return [];
+  const out = [];
+  for (const k of ["rpm", "speed", "map", "throttle", "coolant", "iat"]) {
+    const m = report4.run.metrics[k];
+    if (!m) continue;
+    const j = log.keys.indexOf(m.channel);
+    let best = null,
+      gap = 0.5;
+    for (const row of log.rows) {
+      const time = (row[log.time] - log.start) * log.factor;
+      if (
+        time >= 0 &&
+        Number.isFinite(row[j]) &&
+        Math.abs(time - seconds) <= gap
+      ) {
+        gap = Math.abs(time - seconds);
+        best = {
+          signal: label[k],
+          unit: m.unit.slice(0, 24),
+          value: +row[j].toFixed(3),
+          time: +time.toFixed(3),
+        };
+      }
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+const describe4 = (values) =>
+  values
+    .map((x) => x.signal + " " + x.value + " " + x.unit + " @ " + x.time + " s")
+    .join(" · ") || "No recognized readings within half a second.";
+function renderEvents() {
+  if (!report4) return;
+  const notes = (name) =>
+    (profileState.history || [])
+      .filter((x) => x.type === "observation" && x.data.drive === name)
+      .map((x) => x.data);
+  report4.observations = notes(report4.run.name);
+  report4.referenceObservations = report4.reference
+    ? notes(report4.reference.name)
+    : [];
+  $("events").replaceChildren();
+  for (const [source, rows] of [
+    ["Drive", report4.observations],
+    ["Reference", report4.referenceObservations],
+  ]) {
+    for (const row of rows) {
+      const p = document.createElement("p"),
+        title = document.createElement("strong");
+      title.textContent = source + " · " + row.seconds + " s · " + row.title;
+      p.append(
+        title,
+        document.createElement("br"),
+        describe4(row.readings),
+        document.createElement("br"),
+        row.notes,
+      );
+      $("events").append(p);
+    }
+  }
+}
+function initObservations() {
+  $("observe").reset();
+  $("eventStatus").textContent = "";
+  $("nearby").textContent = "";
+  const log = activeDrive;
+  log.start = log.rows.find((r) => Number.isFinite(r[log.time]))?.[log.time];
+  const max = log.rows.reduce(
+    (v, r) =>
+      Number.isFinite(r[log.time])
+        ? Math.max(v, (r[log.time] - log.start) * log.factor)
+        : v,
+    -1,
+  );
+  $("eventTime").max = Math.min(86400, max);
+  $("eventTime").placeholder =
+    max >= 0 ? "0 to " + fmt(max) + " s" : "No timestamp";
+  $("saveEvent").disabled = max < 0;
+  if (max < 0)
+    $("nearby").textContent =
+      "Export the log with a numeric time column to save observations.";
+  renderEvents();
+}
+$("eventTime").oninput = () => {
+  $("nearby").textContent = describe4(readingsAt($("eventTime").valueAsNumber));
+};
+$("observe").onsubmit = async (e) => {
+  e.preventDefault();
+  const ticket = sequence,
+    seconds = $("eventTime").valueAsNumber;
+  const data = {
+    drive: report4.run.name,
+    title: $("eventKind").value,
+    notes: $("conditions").value,
+    seconds,
+    readings: readingsAt(seconds),
+  };
+  $("saveEvent").disabled = true;
+  try {
+    await garage("", { type: "observation", data });
+    profileState.history = [
+      { type: "observation", data },
+      ...(profileState.history || []),
+    ].slice(0, 100);
+    renderEvents();
+    if (sequence === ticket) {
+      $("observe").reset();
+      $("nearby").textContent = "";
+      $("eventStatus").textContent = "Observation saved";
+    }
+  } catch (e) {
+    if (sequence === ticket) $("eventStatus").textContent = e.message;
+  } finally {
+    if (sequence === ticket) $("saveEvent").disabled = false;
   }
 };

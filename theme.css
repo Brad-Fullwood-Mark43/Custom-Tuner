@@ -658,3 +658,29 @@ nav button {
   min-height: 0;
   margin: 10px 6px 10px 0;
 }
+#refPanel,
+#smoke {
+  overflow-wrap: anywhere;
+}
+#refPanel details,
+#events p {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+#refCells {
+  max-height: 360px;
+  margin-top: 14px;
+}
+#refCells th {
+  position: sticky;
+  top: 0;
+  background: #242426;
+}
+#refCells td:last-child {
+  color: #ffad89;
+}
+#nearby:not(:empty) {
+  border-left: 3px solid var(--red);
+  padding: 10px;
+  background: #101012;
+}

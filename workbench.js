@@ -156,7 +156,9 @@ async function restore() {
             ? Object.entries(x.data)
                 .map(([k, v]) => k + " — " + v)
                 .join("\n")
-            : "Based on " +
+            : x.type === "observation"
+              ? x.data.drive + " · " + x.data.seconds + " s · " + x.data.notes
+              : "Based on " +
                 (x.data.parent || "unspecified") +
                 "\n" +
                 x.data.notes +
