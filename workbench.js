@@ -24,7 +24,7 @@ const label = {
   torque: "Engine torque",
 };
 function refreshLab() {
-  if ($("lab").hidden) return;
+  if ($("tools").hidden) return;
   const runs = logs.map((l) =>
     l ? engine.analyze(l, num($("ped").value) || 0, truck) : null,
   );
@@ -74,7 +74,7 @@ function refreshLab() {
               : ""),
         )
         .join("")
-    : "<p class=warn>Load any two runs on Driving logs, or choose Try demo there.</p>";
+    : "<p class=warn>Load any two runs on Drive Logs, or choose Try demo there.</p>";
   $("report").innerHTML =
     active
       .map(
@@ -139,6 +139,8 @@ async function garage(path = "", data) {
 async function restore() {
   const g = await garage();
   truck = g.profile;
+  syncProfile(g);
+  if (report4) invalidate();
   for (let [key, v] of Object.entries(truck))
     $("truckForm").elements.namedItem(key).value = v;
   $("history").innerHTML = g.history
@@ -157,7 +159,11 @@ async function restore() {
             : "Based on " +
                 (x.data.parent || "unspecified") +
                 "\n" +
-                x.data.notes,
+                x.data.notes +
+                (x.data.drive ? "\nDrive · " + x.data.drive : "") +
+                (x.data.current
+                  ? "\nConfirmed installed at this revision"
+                  : ""),
         ) +
         "</div></details>",
     )
@@ -192,7 +198,7 @@ $("revoke").onclick = async () => {
     $("connection").textContent = err.message;
   }
 };
-restore().catch((err) => ($("saved").textContent = err.message));
+
 fetch("/guide")
   .then((r) => r.text())
   .then((t) => ($("guide").textContent = t))

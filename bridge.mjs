@@ -197,9 +197,11 @@ export function bridge(dir, valid) {
     z.object({
       type: z.literal("revision"),
       data: z.object({
-        title: z.string().min(1).max(120),
-        parent: z.string().max(120),
+        title: z.string().min(1).max(125),
+        parent: z.string().max(125),
         notes: z.string().max(2000),
+        drive: z.string().max(125).optional(),
+        current: z.literal("yes").optional(),
       }),
     }),
   ]);
@@ -209,6 +211,12 @@ export function bridge(dir, valid) {
   app.get("/garage", (req, res) =>
     res.json({
       profile: profile(),
+      installed:
+        db
+          .prepare(
+            "SELECT json_extract(body,'$.data.title') AS title FROM entries WHERE json_extract(body,'$.type')='revision' AND json_extract(body,'$.data.current')='yes' ORDER BY id DESC LIMIT 1",
+          )
+          .get()?.title || null,
       history: history(),
       connected: !!db
         .prepare("SELECT 1 FROM grants WHERE expires>?")

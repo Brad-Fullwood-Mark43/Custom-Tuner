@@ -11,6 +11,8 @@ A public tuning homepage with a private, browser-based portal for Windows and Ma
 5. Upload a disposable test CSV from Windows and verify retrieval on the Mac before moving vehicle files. Keep independent backups. The inbox has no automatic deletion or overwrite. The password-only session expires after 12 hours or a service restart. Sign out on shared devices. Use trusted devices and HTTPS only.
 
 ## Workflow
+ 
+The Dashboard shows saved uploads and the last explicitly confirmed installation. Latest refers to server upload time. My Truck stores hardware and alert limits. Tunes links revisions to uploaded drives. Drive Logs handles uploads and chart overlays. AI Advisor summarizes a selected log and optional reference (6 MiB each), checks scanner coverage and prepares a prompt for the connected ChatGPT plugin. Quick answers use rules. On-device AI appears only when a compatible browser model is already available. Tools contains table analysis, matched comparisons and calculators. No external model is called automatically.
 
 Save VCM Scanner logs and export CSV with names, units and timestamps. Upload uniquely named files (up to 64 MiB each). Pick Load Stock, Load 5% file or Load 8% file on the Mac. Identical channel names and units are required for overlay. Check gear, load, pedal, speed and conditions before drawing conclusions. RPM sweep time is not a horsepower estimate. Example data is synthetic.
 
@@ -27,13 +29,13 @@ The HTML embeds [Papa Parse 5.7.2](https://github.com/mholt/PapaParse/tree/5.7.2
 Run Node 24 and install dependencies using `npm ci --ignore-scripts`. Run `npm test` for the complete suite. The Dockerfile builds from repository root. Only the server, analysis logic, guide and UI ship in the container. The inbox, Garage records, OAuth clients and grants persist on the same Railway volume. Keep it private and back it up. Garage stores an immutable journal of entries and displays the most recent 100 snapshots. Record a previous filename to track lineage. Rollback means retrieving a previously verified file from the inbox and reviewing it in VCM Editor. No automatic writes.
 
 - Driving logs plots original channels and modeled shaft hp if compatible torque and RPM exist.
-- Performance compares paired RPM and pedal bins, calculates tracking error and pulse duration in crank degrees, and exports a JSON report. Review [methods and limitations](docs/analysis.md). No built-in thermal threshold is assumed.
-- Garage holds vehicle details, alerts, revision notes and assistant authorization status. Read the embedded field guide here.
+- Tools compares paired RPM and pedal bins, calculates tracking error and pulse duration in crank degrees, and exports a JSON report. Review [methods and limitations](docs/analysis.md). No built-in thermal threshold is assumed.
+- My Truck holds vehicle details, alerts and the embedded field guide.
 - Table changes renders an isometric difference plot for blocks up to 120 by 120. Export includes all changed cells as evidence for review, not a calibration.
 
 For supported ChatGPT custom MCP connections choose OAuth and use https://custom-tuner.up.railway.app/mcp . Enter the app login only on the Railway origin. Authorize only your own ChatGPT connection. This single-user server accepts ChatGPT callbacks only. The OAuth issuer and consent origin are tied to this deployment. Access tokens expire after one hour and rotating refresh tokens after 30 days without use. Revoke all grants in Garage before changing owners or after losing a device. A password change by itself does not invalidate existing grants.
 
-Read-only MCP tools: list_logs, list_tunes, get_vehicle_profile, get_history, analyze_log, compare_logs. Metadata lists show up to 200 newest matching files. Analyze CSV or TSV up to 6 MiB, 125000 lines and 4 million fields. Use the browser for larger inputs, shorten logs if necessary. No third-party tuning model or background upload runs in the service.
+Read-only MCP tools: list_logs, list_tunes, get_vehicle_profile, get_history, analyze_log, compare_logs. Metadata lists show up to 200 newest matching files. Analyze supported HPL, CSV or TSV up to 6 MiB, 125000 lines and 4 million fields. Use the browser for larger inputs, shorten logs if necessary. No third-party tuning model or background upload runs in the service.
 
 ## Provenance
 
