@@ -1,0 +1,44 @@
+import http from 'node:http'
+import {randomUUID, timingSafeEqual,createHash} from 'node:crypto'
+import {readFile,writeFile,readdir,stat,access,link,unlink} from 'node:fs/promises'
+import {join} from 'node:path'
+const {INBOX_PASSWORD:pw,RAILWAY_VOLUME_MOUNT_PATH:dir,PORT=3000}=process.env
+if(!pw||pw.length<24||!dir) throw Error('Attach a volume and set INBOX_PASSWORD (24+ characters)')
+await access(dir)
+const page=await readFile(new URL('index.html',import.meta.url))
+const hash=x=>createHash('sha256').update(x).digest()
+const auth=hash('Basic '+Buffer.from('truck:'+pw).toString('base64'))
+const limit=64*1024*1024
+const valid=n=>/^[a-z0-9][a-z0-9_. ()-]{0,119}\.(csv|tsv|txt|hpl|hpt)$/i.test(n)
+let active=0
+const server=http.createServer(async(req,res)=>{
+ const send=(code,data='',type='text/plain')=>{res.writeHead(code,{'Content-Type':type});res.end(data)}
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('X-Frame-Options','DENY')
+ res.setHeader('Referrer-Policy','no-referrer')
+ try{
+ if(req.url==='/health')return send(200,'ok')
+ if(!timingSafeEqual(auth,hash(req.headers.authorization||''))){res.setHeader('WWW-Authenticate','Basic realm="3500"');return send(401)}
+ if(req.url==='/'&&req.method==='GET')return send(200,page,'text/html; charset=utf-8')
+ if(!req.headers['x-run-notebook']||!req.url.startsWith('/inbox'))return send(403)
+ if(req.url==='/inbox'&&req.method==='GET'){
+ let rows=await Promise.all((await readdir(dir)).filter(valid).map(async name=>{let s=await stat(join(dir,name));return {name,size:s.size,date:s.mtimeMs}}))
+ return send(200,JSON.stringify(rows.sort((a,b)=>b.date-a.date)),'application/json')}
+ if(!req.url.startsWith('/inbox/'))return send(404)
+ let name=decodeURIComponent(req.url.slice(7));if(!valid(name))return send(400,'Use a simple filename ending in csv, tsv, txt, hpl or hpt.')
+ let path=join(dir,name)
+ if(req.method==='GET'){res.setHeader('Content-Disposition','attachment');return send(200,await readFile(path),'application/octet-stream')}
+ if(req.method!=='POST')return send(405)
+ if(active>=2)return send(429,'Retry after other uploads finish.')
+ if(!(+req.headers['content-length']>0&&+req.headers['content-length']<=limit))return send(413,'File must be between 1 byte and 64 MiB.')
+ active++
+ let tmp=join(dir,'.'+randomUUID())
+ try{
+ let parts=[],size=0;for await(let part of req){size+=part.length;if(size>limit)return send(413);parts.push(part)}
+ if(size!==+req.headers['content-length'])return send(400)
+ await writeFile(tmp,Buffer.concat(parts),{flag:'wx',mode:0o600});await link(tmp,path);return send(201,'Saved')
+ }finally{active--;await unlink(tmp).catch(()=>{})}
+ }catch(e){if(!res.headersSent)send(({ENOENT:404,EEXIST:409,ENOSPC:507})[e.code]||500,e.code==='EEXIST'?'Name already used. Rename your copy.':'File request failed.')}
+})
+server.listen(+PORT,'0.0.0.0',()=>console.log(server.address().port))

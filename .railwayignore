@@ -1,0 +1,7 @@
+*.hpt
+*.hpl
+*.csv
+*.env
+*.xlsx
+*.log
+.DS_Store
