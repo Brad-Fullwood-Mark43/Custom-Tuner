@@ -1,10 +1,21 @@
 import http from 'node:http'
 import {randomUUID, timingSafeEqual,createHash} from 'node:crypto'
-import {readFile,writeFile,readdir,stat,access,link,unlink} from 'node:fs/promises'
+import {readFile,writeFile,readdir,stat,link,unlink} from 'node:fs/promises'
 import {join} from 'node:path'
 const {INBOX_PASSWORD:pw,RAILWAY_VOLUME_MOUNT_PATH:dir,PORT=3000}=process.env
-if(!pw||pw.length<24||!dir) throw Error('Attach a volume and set INBOX_PASSWORD (24+ characters)')
-await access(dir)
+const issues=[]
+if(!pw) issues.push('Set INBOX_PASSWORD in the Railway service variables.')
+else if(pw.length<24) issues.push('INBOX_PASSWORD needs at least 24 characters.')
+if(!dir) issues.push('Attach a persistent Railway volume at /data. RAILWAY_VOLUME_MOUNT_PATH is missing.')
+else {
+ const probe=join(dir,'.probe-'+randomUUID())
+ try {
+   await writeFile(probe,'',{flag:'wx',mode:0o600})
+   await unlink(probe)
+ } catch(err) { issues.push('Check volume mount and write permissions ('+err.code+').') }
+}
+if(issues.length) console.error('SETUP REQUIRED. Inbox locked. '+issues.join(' '))
+else console.error('Run Notebook ready. Storage write check passed.')
 const page=await readFile(new URL('index.html',import.meta.url))
 const hash=x=>createHash('sha256').update(x).digest()
 const auth=hash('Basic '+Buffer.from('truck:'+pw).toString('base64'))
@@ -18,7 +29,9 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('X-Frame-Options','DENY')
  res.setHeader('Referrer-Policy','no-referrer')
  try{
- if(req.url==='/health')return send(200,'ok')
+ if(req.url==='/health')return send(200,issues.length?'setup required':'ok')
+ if(issues.length)return send(503,'Run Notebook is locked pending configuration. Check Railway deployment logs for SETUP REQUIRED.')
+ if(req.url==='/ready')return send(200,'ready')
  if(!timingSafeEqual(auth,hash(req.headers.authorization||''))){res.setHeader('WWW-Authenticate','Basic realm="3500"');return send(401)}
  if(req.url==='/'&&req.method==='GET')return send(200,page,'text/html; charset=utf-8')
  if(!req.headers['x-run-notebook']||!req.url.startsWith('/inbox'))return send(403)

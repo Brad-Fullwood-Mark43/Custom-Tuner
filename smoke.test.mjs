@@ -33,3 +33,23 @@ test('private persistent inbox',async()=>{
    assert.equal(await (await fetch(url+'/inbox/test.csv',{headers})).text(),csv)
  }finally{await stop();await rm(dir,{recursive:true,force:true})}
 })
+
+for (const [name,env,reason] of [
+ ['no password',{RAILWAY_VOLUME_MOUNT_PATH:tmpdir()},'Set INBOX_PASSWORD'],
+ ['short password',{INBOX_PASSWORD:'short',RAILWAY_VOLUME_MOUNT_PATH:tmpdir()},'24 characters'],
+ ['no volume',{INBOX_PASSWORD:randomUUID()},'RAILWAY_VOLUME_MOUNT_PATH'],
+ ['invalid mount',{INBOX_PASSWORD:randomUUID(),RAILWAY_VOLUME_MOUNT_PATH:join(tmpdir(),randomUUID())},'ENOENT']
+]) test('locked setup mode with '+name,async()=>{
+ const child=spawn(process.execPath,['server.mjs'],{env:{...env,PORT:'0'}})
+ let logs=''
+ child.stderr.on('data',chunk=>logs+=chunk)
+ try{
+   const [port]=await once(child.stdout,'data')
+   const url='http://127.0.0.1:'+String(port).trim()
+   assert.equal(await (await fetch(url+'/health')).text(),'setup required')
+   for(const path of ['/ready','/','/inbox'])assert.equal((await fetch(url+path)).status,503)
+   assert.equal((await fetch(url+'/inbox/log.csv',{method:'POST',body:'test'})).status,503)
+   assert.ok(logs.includes(reason))
+   if(env.INBOX_PASSWORD)assert.ok(!logs.includes(env.INBOX_PASSWORD))
+ }finally{child.kill();await once(child,'exit')}
+})
