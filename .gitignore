@@ -1,0 +1,16 @@
+# Local settings and private vehicle files
+.env*
+*.hpt
+*.HPT
+*.hpl
+*.HPL
+*.csv
+*.CSV
+*.tsv
+*.xlsx
+*.zip
+*.log
+data/
+uploads/
+node_modules/
+.DS_Store
