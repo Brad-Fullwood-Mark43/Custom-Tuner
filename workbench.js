@@ -2,6 +2,8 @@ let truck = {},
   lastReport = null;
 const label = {
   rpm: "Engine speed",
+  iat: "Intake temperature",
+  throttle: "Throttle position",
   pedal: "Accelerator pedal",
   rail: "Measured rail",
   desired: "Requested rail",
@@ -26,12 +28,13 @@ function refreshLab() {
   const runs = logs.map((l) =>
     l ? engine.analyze(l, num($("ped").value) || 0, truck) : null,
   );
-  const pairs = runs[0]
-    ? runs
-        .slice(1)
-        .filter(Boolean)
-        .map((b) => engine.compare(runs[0], b))
-    : [];
+  const pairs =
+    runs[0] || (runs[1] && runs[2])
+      ? runs
+          .slice(runs[0] ? 1 : 2)
+          .filter(Boolean)
+          .map((b) => engine.compare(runs[0] || runs[1], b))
+      : [];
   const active = runs.filter(Boolean);
   lastReport = {
     created: new Date().toISOString(),
@@ -53,7 +56,7 @@ function refreshLab() {
             (p.matches.length
               ? "<div class=scroll>" +
                 table(
-                  ["Signal", "Shared bins", "Stock", "Run", "Change"],
+                  ["Signal", "Shared bins", "Baseline", "Run", "Change"],
                   p.matches.map((m) => [
                     label[m.field] + " (" + m.unit + ")",
                     m.bins,
@@ -71,7 +74,7 @@ function refreshLab() {
               : ""),
         )
         .join("")
-    : "<p class=warn>Load Stock and another CSV on Driving logs, or choose Try demo there.</p>";
+    : "<p class=warn>Load any two runs on Driving logs, or choose Try demo there.</p>";
   $("report").innerHTML =
     active
       .map(
@@ -105,7 +108,7 @@ $("downloadReport").onclick = () => {
       type: "application/json",
     }),
   );
-  a.download = "RunNotebook-report.json";
+  a.download = "4F-Custom-Tuning-report.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 };

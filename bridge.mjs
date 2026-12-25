@@ -108,7 +108,7 @@ export function bridge(dir, valid) {
       res
         .type("html")
         .send(
-          '<meta name=viewport content="width=device-width"><title>Connect Custom Tuner</title><h1>Allow ChatGPT read-only access?</h1><p>ChatGPT can see your file list, saved vehicle notes, history and analyzed CSV summaries, including future uploads. It cannot download original files, edit records or flash the truck. Revoke access from Garage.</p><p>Only continue if you started this connection in your own ChatGPT account.</p><form method=post action="/consent"><input type=hidden name=nonce value="' +
+          '<meta name=viewport content="width=device-width"><title>Connect 4F Custom Tuning</title><h1>Allow ChatGPT read-only access?</h1><p>ChatGPT can see your file list, saved vehicle notes, history and analyzed CSV summaries, including future uploads. It cannot download original files, edit records or flash the truck. Revoke access from Garage.</p><p>Only continue if you started this connection in your own ChatGPT account.</p><form method=post action="/consent"><input type=hidden name=nonce value="' +
             nonce +
             '"><button>Allow read access</button></form><p>Close this tab to cancel.</p>',
         );
@@ -164,7 +164,7 @@ export function bridge(dir, valid) {
       provider,
       issuerUrl: new URL(origin),
       resourceServerUrl: new URL(resource),
-      resourceName: "Custom Tuner",
+      resourceName: "4F Custom Tuning",
       scopesSupported: [scope, "offline_access"],
     }),
   );
@@ -245,10 +245,16 @@ export function bridge(dir, valid) {
       .slice(0, 200);
   }
   async function analyze(name, minPedal) {
-    if (!valid(name) || !/[.](csv|tsv)$/i.test(name)) throw Error();
+    if (!valid(name) || !/[.](csv|tsv|hpl)$/i.test(name)) throw Error();
     const path = join(dir, name);
     if ((await stat(path)).size > 6 * 1024 * 1024) throw Error();
     const bytes = await readFile(path);
+    if (/\.hpl$/i.test(name))
+      return engine.analyze(
+        await engine.readHpl(bytes, name),
+        minPedal,
+        profile(),
+      );
     let text = new TextDecoder(bytes[0] === 255 ? "utf-16le" : "utf-8").decode(
       bytes,
     );
@@ -262,7 +268,7 @@ export function bridge(dir, valid) {
   const tools = [
     [
       "list_logs",
-      "Recent CSV, TSV and HPL filenames. Use CSV or TSV for analysis.",
+      "Recent CSV, TSV and HPL filenames. Limited numeric HPL preview available.",
       {},
       () => files(/[.](csv|tsv|hpl)$/i),
     ],
@@ -281,7 +287,7 @@ export function bridge(dir, valid) {
     ],
     [
       "analyze_log",
-      "Summarize one CSV or TSV, max 6 MiB. Modeled power is not dyno power.",
+      "Summarize one CSV, TSV or supported HPL, max 6 MiB. Modeled power is not dyno power.",
       { file, minPedal },
       async (a) => {
         let { grouped, ...report } = await analyze(a.file, a.minPedal);
@@ -318,7 +324,10 @@ export function bridge(dir, valid) {
       return res.sendStatus(401);
     }
     if (req.method !== "POST") return res.sendStatus(405);
-    const server = new McpServer({ name: "custom-tuner", version: "2.0.0" });
+    const server = new McpServer({
+      name: "4f-custom-tuning",
+      version: "2.0.0",
+    });
     for (const [name, description, inputSchema, fn] of tools) {
       server.registerTool(
         name,

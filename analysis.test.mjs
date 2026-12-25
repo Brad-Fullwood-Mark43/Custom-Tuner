@@ -45,3 +45,29 @@ test("blank is missing and ambiguous rail channels are ignored", () => {
   assert.equal(r.metrics.egt, undefined);
   assert.equal(r.metrics.rail, undefined);
 });
+
+import { deflateRawSync } from "node:zlib";
+test("HPL pressure preview reads absolute pressure and rejects truncation", async () => {
+  const raw = Buffer.alloc(15);
+  raw.writeUInt16LE(1);
+  raw.writeUInt32LE(0x10003e8, 2);
+  raw.writeDoubleLE(100, 7);
+  const compressed = deflateRawSync(raw);
+  const head = Buffer.alloc(99);
+  head.write("HPT ");
+  head.writeUInt16LE(0x960, 4);
+  head.write("SS\0\0SYNC", 6);
+  head.write("SC", 20);
+  head.writeUInt16LE(1, 39);
+  head.writeUInt16LE(11, 43);
+  head.writeDoubleLE(1, 47);
+  head[64] = 3;
+  head.write("kPaMET", 65);
+  head.write("CDG", 87);
+  head.writeUInt32LE(compressed.length, 91);
+  head.writeUInt32LE(raw.length, 95);
+  const data = Buffer.concat([head, compressed]);
+  const log = await engine.readHpl(data, "test.hpl");
+  assert.deepEqual(log.rows, [[1, 100 * 0.14503773773]]);
+  await assert.rejects(engine.readHpl(data.subarray(0, -1), "test.hpl"));
+});

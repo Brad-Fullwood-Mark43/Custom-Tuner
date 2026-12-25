@@ -1,0 +1,509 @@
+@font-face {
+  font-family: Barlow;
+  src: url("/race.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 800;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --red: #ee302a;
+  --line: #363639;
+  --panel: #1b1b1e;
+  --muted: #b9babe;
+  --display: italic 800 24px/1 Barlow, Impact, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% -300px, #462020, transparent 800px), #0d0d0f;
+  color: #faf9f6;
+  font:
+    15px/1.5 system-ui,
+    -apple-system,
+    sans-serif;
+}
+header {
+  background: #111113;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0;
+}
+.mast {
+  max-width: 1150px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 15px 4%;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.badge {
+  background: #cb1818;
+  border-radius: 5px;
+  width: 43px;
+  height: 43px;
+  padding: 5px;
+}
+.badge img {
+  filter: invert(1);
+  width: 100%;
+  height: 100%;
+}
+h1.brand {
+  font: var(--display);
+  text-transform: uppercase;
+  font-size: 32px;
+  letter-spacing: -0.6px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+.brand i {
+  font: inherit;
+  font-size: 1.2em;
+  padding: 0;
+  color: #ff3d30;
+  background: none;
+}
+.mast .divider {
+  height: 30px;
+  border-left: 1px solid #49494c;
+  transform: skew(-15deg);
+}
+.mast small {
+  color: #bcbcbf;
+  letter-spacing: 1px;
+  font-size: 11px;
+}
+.banner {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(90deg, #080809e6 0%, #09090988 21%, transparent 43%),
+    url("/flatbed.webp") center center/cover no-repeat;
+  aspect-ratio: 3.45/1;
+  border-radius: 12px;
+  border: 1px solid #462624;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  padding: 0 4%;
+  overflow: hidden;
+}
+.banner:after {
+  content: "";
+  width: 35%;
+  height: 4px;
+  background: linear-gradient(90deg, var(--red), #f74e19, transparent);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+.banner strong {
+  font: var(--display);
+  font-size: clamp(42px, 6.3vw, 80px);
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+  text-transform: uppercase;
+  text-shadow: 0 4px 10px #0008;
+}
+.banner strong em {
+  color: #ff3b2d;
+}
+.banner small {
+  color: #fff;
+  font-weight: 700;
+  font-size: clamp(10px, 1vw, 14px);
+  letter-spacing: 1.8px;
+  margin-bottom: 14px;
+}
+.banner small:before,
+h2:before {
+  content: "";
+  display: inline-block;
+  transform: skew(-18deg);
+  width: 6px;
+  height: 0.72em;
+  background: var(--red);
+  margin-right: 12px;
+  box-shadow: 8px 0 0 #ab201a;
+}
+.banner small:before {
+  margin-right: 16px;
+}
+main {
+  padding-top: 18px;
+}
+input,
+button,
+select,
+textarea,
+legend {
+  font: inherit;
+  color: inherit;
+}
+section,
+article {
+  background: linear-gradient(122deg, #212123, #19191b 45%);
+  border-color: var(--line);
+}
+h2 {
+  font: var(--display);
+  text-transform: uppercase;
+  font-size: 26px;
+  letter-spacing: 0.25px;
+  margin: 0 0 10px;
+}
+.line h2 {
+  margin: 0;
+}
+h2:before {
+  box-shadow: none;
+  width: 5px;
+  height: 0.77em;
+  margin-right: 10px;
+}
+p,
+summary,
+.muted,
+th,
+footer,
+#guide,
+.pre {
+  color: var(--muted);
+}
+button,
+input,
+textarea,
+select {
+  border: 1px solid #4b4b4f;
+  background: #101012;
+  border-radius: 7px;
+  color: #f5f5f5;
+}
+button {
+  font-weight: 650;
+  padding: 10px 15px;
+  background: #29292c;
+}
+button:hover,
+button.on,
+nav button.on,
+#garage button:not(:disabled),
+#downloadReport:not(:disabled),
+#push,
+#diff,
+.primary {
+  color: white;
+  background: linear-gradient(145deg, #ef3025, #bc1716);
+  border-color: #fd4937;
+}
+button:active {
+  transform: translateY(1px);
+}
+input:focus-visible,
+button:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #ff7464;
+  outline-offset: 2px;
+}
+#garage code,
+a,
+#lab h3,
+small {
+  color: #ffc582;
+}
+#lab h3 {
+  overflow-wrap: anywhere;
+}
+#msg,
+#status,
+#tip,
+#legend,
+.warn {
+  color: #ffbd7e;
+}
+input::file-selector-button {
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 10px;
+  background: #343437;
+  color: #fff;
+  margin-right: 10px;
+}
+#list p,
+td,
+th {
+  border-color: var(--line);
+}
+#list span {
+  font-weight: 600;
+}
+#list span small {
+  display: block;
+  font-size: 11px;
+  color: #b0afb2;
+  letter-spacing: 0.3px;
+}
+#list b {
+  font: var(--display);
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  color: #ff826f;
+  border: 1px solid #773832;
+  border-radius: 4px;
+  padding: 5px 7px;
+}
+#list b.log {
+  color: #ffc16f;
+  border-color: #765433;
+}
+#list b.csv {
+  color: #a8d4ff;
+  border-color: #3e587a;
+}
+#list {
+  max-height: 340px;
+}
+#chart {
+  border-radius: 8px;
+  background: #141416;
+  margin: 10px 0;
+}
+#filebar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#filebar input {
+  min-width: 0;
+  flex: 1;
+}
+.filters {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.filters button {
+  font-size: 13px;
+  padding: 7px 12px;
+}
+#slots article {
+  border-top-color: var(--c);
+}
+#list button {
+  font-size: 13px;
+}
+#list p[hidden] {
+  display: none;
+}
+#list p:first-child {
+  border-top: 0;
+}
+#status:empty {
+  display: none;
+}
+nav button {
+  font-size: 16px;
+}
+header form button {
+  background: none;
+  font-size: 14px;
+  border: 1px solid var(--line);
+}
+.signin {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.signin main {
+  padding: 0;
+  max-width: 1040px;
+  width: 100%;
+  border: 1px solid #38383a;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #1a1a1c;
+  box-shadow: 0 25px 100px #0009;
+}
+.signin .banner {
+  border-radius: 0;
+  border: 0;
+  aspect-ratio: 3/1;
+}
+.signin .mast {
+  margin: 0;
+  padding: 20px 4%;
+}
+.signin form {
+  border-top: 1px solid #39393b;
+  padding: 28px 4% 38px;
+}
+.signin form > div:first-child {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.signin label {
+  display: block;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.signin input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 17px;
+  padding: 14px 16px;
+  height: 52px;
+}
+.signin button {
+  height: 52px;
+  min-width: 170px;
+  font: var(--display);
+  font-size: 21px;
+  text-transform: uppercase;
+}
+.signin p {
+  color: #ff9d78;
+  margin-bottom: 0;
+}
+@media (max-width: 760px) {
+  body {
+    font-size: 14px;
+  }
+  .mast {
+    padding: 13px 14px;
+  }
+  .mast .identity {
+    gap: 9px;
+  }
+  .mast small,
+  .mast .divider {
+    display: none;
+  }
+  h1.brand {
+    font-size: clamp(20px, 5.9vw, 29px);
+    gap: 4px;
+  }
+  .badge {
+    width: 34px;
+    height: 34px;
+    padding: 4px;
+  }
+  header form button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .banner,
+  .signin .banner {
+    aspect-ratio: 2.12/1;
+    background-position: 100% center;
+    border: 0;
+    border-radius: 0;
+  }
+  .banner strong,
+  .banner small {
+    display: none;
+  }
+  main {
+    padding-top: 0;
+  }
+  main > .banner {
+    margin: 0 -12px 15px;
+  }
+  nav {
+    background: #161618;
+    border-color: #323236;
+  }
+  nav button {
+    background: transparent;
+    border: 0;
+    font-size: 0;
+    padding: 7px 0;
+  }
+  nav button.on {
+    background: #381919;
+    color: #ff6153;
+    box-shadow: inset 0 2px #ff3c30;
+  }
+  nav button:hover:not(.on) {
+    background: #242426;
+  }
+  h2 {
+    font-size: 23px;
+  }
+  #list p {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #list span {
+    grid-column: 2/-1;
+    margin: 0;
+  }
+  #list b {
+    grid-column: 1;
+    justify-self: start;
+  }
+  #list button {
+    padding: 6px 3px;
+    font-size: 12px;
+    grid-column: span 2;
+  }
+  #list button:only-of-type {
+    grid-column: 1/-1;
+  }
+  #list {
+    max-height: 43svh;
+  }
+  #filebar {
+    flex-wrap: wrap;
+  }
+  #filebar input {
+    flex-basis: 100%;
+  }
+  #push {
+    margin-top: 0;
+  }
+  #slots article {
+    border-color: var(--line);
+    border-left-color: var(--c);
+  }
+  td:first-child,
+  th:first-child {
+    background: #1c1c1e;
+  }
+  .signin {
+    padding: 10px;
+  }
+  .signin form {
+    padding: 24px 18px;
+  }
+  .signin form > div:first-child {
+    display: block;
+  }
+  .signin button {
+    width: 100%;
+    margin-top: 16px;
+  }
+  .signin .mast {
+    padding: 20px;
+  }
+  .signin h1.brand {
+    font-size: clamp(24px, 7vw, 34px);
+  }
+}

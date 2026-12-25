@@ -95,6 +95,8 @@ function makeEngine(Papa) {
     timing: /main injection timing|start of injection/i,
     duration: /main injection duration|main (injector )?pulse width/i,
     speed: /vehicle speed/i,
+    iat: /intake air temp/i,
+    throttle: /^throttle position/i,
     torque: /^(actual |delivered )?engine torque\b/i,
   };
   const round = (v) => (Number.isFinite(v) ? +v.toFixed(3) : null);
@@ -158,6 +160,16 @@ function makeEngine(Papa) {
       let stat = stats(selected.map((r) => r[i]));
       if (stat) metrics[f] = { channel: keys[i], unit: unit(keys[i]), ...stat };
     }
+    if (log.native)
+      warnings.push(
+        "HPL preview uses individual sensor timestamps. Counts vary by channel. Use CSV for synchronized comparisons.",
+      );
+    if (metrics.speed?.max === 0)
+      warnings.push(
+        "No movement recorded. Do not use this file for a loaded comparison.",
+      );
+    if (metrics.throttle && !metrics.pedal)
+      warnings.push("SAE throttle position is not a verified pedal reading.");
     const derived = {};
     if (
       metrics.rail &&
@@ -307,7 +319,141 @@ function makeEngine(Papa) {
         "Equal weight per shared 100 RPM × 10 pedal-point bin with 3+ observations per signal per file. Range entries are bin starts. Confirm gear, converter and load independently.",
     };
   }
-  return { parse, analyze, compare, power };
+  // Read only the numeric VCM 0x0960 SS layouts validated against paired exports.
+  // Preserve asynchronous frames without inventing contemporaneous RPM/pedal samples.
+  async function readHpl(data, name) {
+    const error = () => {
+      throw Error(
+        "Unsupported or incomplete HPL. Export a CSV from VCM Scanner.",
+      );
+    };
+    if (data.byteLength < 90 || data.byteLength > 6291456) error();
+    const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const tag = (p, s) =>
+      p + s.length <= data.length &&
+      [...s].every((x, i) => data[p + i] === x.charCodeAt(0));
+    if (
+      !tag(0, "HPT ") ||
+      v.getUint16(4, true) !== 0x960 ||
+      !tag(6, "SS\0\0SYNC") ||
+      !tag(20, "SC\0\0")
+    )
+      error();
+    const channels = {
+      12: ["Engine RPM (SAE)", "rpm", "rpm", (x) => x],
+      11: [
+        "Intake Manifold Absolute Pressure (SAE)",
+        "kPa",
+        "psi",
+        (x) => x * 0.14503773773,
+      ],
+      17: ["Throttle Position (SAE)", "%", "%", (x) => x],
+      13: ["Vehicle Speed (SAE)", "km/h", "mph", (x) => x / 1.609344],
+      15: ["Intake Air Temp (SAE)", "°C", "°F", (x) => x * 1.8 + 32],
+      5: ["Engine Coolant Temp (SAE)", "°C", "°F", (x) => x * 1.8 + 32],
+    };
+    let count = v.getUint16(39, true),
+      p = 41;
+    if (count !== 1 && count !== 6) error();
+    let ids = new Map(),
+      names = ["Offset"],
+      units = ["s"];
+    for (let n = 0; n < count; n++) {
+      let idx = v.getUint16(p, true),
+        pid = v.getUint16(p + 2, true),
+        spec = channels[pid],
+        size = data[p + 23];
+      if (
+        !spec ||
+        ids.has(idx) ||
+        names.includes(spec[0]) ||
+        v.getFloat64(p + 6, true) !== 1 ||
+        v.getFloat64(p + 14, true) !== 0 ||
+        new TextDecoder().decode(data.subarray(p + 24, p + 24 + size)) !==
+          spec[1]
+      )
+        error();
+      ids.set(idx, { col: n + 1, convert: spec[3] });
+      names.push(spec[0]);
+      units.push(spec[2]);
+      p += 24 + size;
+    }
+    if (!tag(p, "MET\0")) error();
+    p += 19 + v.getUint32(p + 11, true);
+    let samples = [],
+      seen = [],
+      prev = -1,
+      total = 0,
+      blocks = 0;
+    while (p < data.length) {
+      if (tag(p, "SS\0\0SYNC")) p += 14;
+      if (!tag(p, "CDG\0") || ++blocks > 1024) error();
+      let bytes = v.getUint32(p + 4, true),
+        length = v.getUint32(p + 8, true);
+      p += 12;
+      total += length;
+      if (!bytes || length < 2 || total > 12000000 || p + bytes > data.length)
+        error();
+      const stream = new Blob([data.subarray(p, p + bytes)])
+        .stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"));
+      p += bytes;
+      let raw = new Uint8Array(length),
+        offset = 0;
+      const reader = stream.getReader();
+      while (true) {
+        let { value, done } = await reader.read();
+        if (done) break;
+        if (value.length + offset > length) {
+          await reader.cancel();
+          error();
+        }
+        raw.set(value, offset);
+        offset += value.length;
+      }
+      if (offset !== length) error();
+      let block = new DataView(raw.buffer),
+        frames = block.getUint16(0, true),
+        pos = 2;
+      if (samples.length + frames > 125000) error();
+      for (let f = 0; f < frames; f++) {
+        const header = block.getUint32(pos, true),
+          time = header & 0xffffff,
+          entries = header >>> 24;
+        pos += 4;
+        if (time < prev || !entries || entries > count) error();
+        prev = time;
+        let row = Array(names.length).fill(NaN);
+        row[0] = time / 1000;
+        for (let j = 0; j < entries; j++) {
+          const code = raw[pos++],
+            ch = ids.get(code & 127);
+          if (!ch || Number.isFinite(row[ch.col])) error();
+          if (code < 128) {
+            seen[ch.col] = ch.convert(block.getFloat64(pos, true));
+            pos += 8;
+          }
+          if (!Number.isFinite(seen[ch.col])) error();
+          row[ch.col] = seen[ch.col];
+        }
+        samples.push(row);
+      }
+      if (pos !== length) error();
+    }
+    if (!samples.length || p !== data.length) error();
+    return {
+      name,
+      rows: samples,
+      h: names,
+      keys: names.map((x, i) => x + " [" + units[i] + "]"),
+      time: 0,
+      factor: 1,
+      ped: -1,
+      rpm: names.indexOf("Engine RPM (SAE)"),
+      native: true,
+    };
+  }
+  return { parse, analyze, compare, power, readHpl };
 }
 if (typeof module !== "undefined")
   module.exports = makeEngine(require("papaparse"));
