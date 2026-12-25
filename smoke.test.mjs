@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 test('private persistent inbox',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'inbox-')),pw=randomUUID()
+ const dir=await mkdtemp(join(tmpdir(),'inbox-')),pw=randomUUID().slice(0,10)
  const headers={authorization:'Basic '+Buffer.from('truck:'+pw).toString('base64'),'X-Run-Notebook':'1'}
  const csv='Offset,RPM\n0,1000\n1,1100'
  let child
@@ -20,6 +20,7 @@ test('private persistent inbox',async()=>{
  try{
    let url=await start()
    assert.equal((await fetch(url+'/health')).status,200)
+   assert.equal((await fetch(url+'/ready')).status,200)
    assert.equal((await fetch(url+'/inbox')).status,401)
    assert.equal((await fetch(url+'/inbox',{headers:{authorization:headers.authorization}})).status,403)
    assert.match(await (await fetch(url,{headers})).text(),/Private inbox/)
@@ -27,6 +28,11 @@ test('private persistent inbox',async()=>{
    assert.equal((await put('test.csv')).status,201)
    assert.equal((await put('test.csv')).status,409)
    assert.equal((await put('..%2Ftest.csv')).status,400)
+   const wrong={headers:{authorization:'Basic '+Buffer.from('truck:incorrect').toString('base64')}}
+   for(let i=0;i<10;i++)assert.equal((await fetch(url,wrong)).status,401)
+   const blocked=await fetch(url,wrong)
+   assert.equal(blocked.status,429)
+   assert.ok(Number(blocked.headers.get('retry-after'))>0)
    await stop()
    url=await start()
    assert.equal((await (await fetch(url+'/inbox',{headers})).json())[0].name,'test.csv')
@@ -36,7 +42,6 @@ test('private persistent inbox',async()=>{
 
 for (const [name,env,reason] of [
  ['no password',{RAILWAY_VOLUME_MOUNT_PATH:tmpdir()},'Set INBOX_PASSWORD'],
- ['short password',{INBOX_PASSWORD:'short',RAILWAY_VOLUME_MOUNT_PATH:tmpdir()},'24 characters'],
  ['no volume',{INBOX_PASSWORD:randomUUID()},'RAILWAY_VOLUME_MOUNT_PATH'],
  ['invalid mount',{INBOX_PASSWORD:randomUUID(),RAILWAY_VOLUME_MOUNT_PATH:join(tmpdir(),randomUUID())},'ENOENT']
 ]) test('locked setup mode with '+name,async()=>{

@@ -5,7 +5,6 @@ import {join} from 'node:path'
 const {INBOX_PASSWORD:pw,RAILWAY_VOLUME_MOUNT_PATH:dir,PORT=3000}=process.env
 const issues=[]
 if(!pw) issues.push('Set INBOX_PASSWORD in the Railway service variables.')
-else if(pw.length<24) issues.push('INBOX_PASSWORD needs at least 24 characters.')
 if(!dir) issues.push('Attach a persistent Railway volume at /data. RAILWAY_VOLUME_MOUNT_PATH is missing.')
 else {
  const probe=join(dir,'.probe-'+randomUUID())
@@ -21,6 +20,9 @@ const hash=x=>createHash('sha256').update(x).digest()
 const auth=hash('Basic '+Buffer.from('truck:'+pw).toString('base64'))
 const limit=64*1024*1024
 const valid=n=>/^[a-z0-9][a-z0-9_. ()-]{0,119}\.(csv|tsv|txt|hpl|hpt)$/i.test(n)
+// Single-user inbox. Cap failed guesses across all sources without trusting proxy headers.
+const failures=[]
+const windowMs=60_000
 let active=0
 const server=http.createServer(async(req,res)=>{
  const send=(code,data='',type='text/plain')=>{res.writeHead(code,{'Content-Type':type});res.end(data)}
@@ -32,7 +34,19 @@ const server=http.createServer(async(req,res)=>{
  if(req.url==='/health')return send(200,issues.length?'setup required':'ok')
  if(issues.length)return send(503,'Run Notebook is locked pending configuration. Check Railway deployment logs for SETUP REQUIRED.')
  if(req.url==='/ready')return send(200,'ready')
- if(!timingSafeEqual(auth,hash(req.headers.authorization||''))){res.setHeader('WWW-Authenticate','Basic realm="3500"');return send(401)}
+ const challenge=()=>{res.setHeader('WWW-Authenticate','Basic realm="3500"');return send(401)}
+ const supplied=req.headers.authorization
+ if(!supplied)return challenge()
+ const now=Date.now()
+ while(failures.length && failures[0]<=now-windowMs)failures.shift()
+ if(failures.length>=10){
+   res.setHeader('Retry-After',String(Math.ceil((failures[0]+windowMs-now)/1000)))
+   return send(429,'Too many failed sign-ins. Wait a minute and retry.')
+ }
+ if(!timingSafeEqual(auth,hash(supplied))){
+   failures.push(now)
+   return challenge()
+ }
  if(req.url==='/'&&req.method==='GET')return send(200,page,'text/html; charset=utf-8')
  if(!req.headers['x-run-notebook']||!req.url.startsWith('/inbox'))return send(403)
  if(req.url==='/inbox'&&req.method==='GET'){
