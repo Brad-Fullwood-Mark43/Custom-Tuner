@@ -66,11 +66,13 @@ const parser =
   (await source("node_modules/papaparse/LICENSE")) +
   "*/";
 const engineCode = await source("engine.cjs"),
-  workbench = await source("workbench.js");
+  workbench = await source("workbench.js"),
+  advisor = await source("advisor.js");
 const page = (await source("index.html"))
   .replace("/*PAPAPARSE*/", () => parser)
   .replace("/*ENGINE*/", () => engineCode)
-  .replace("/*WORKBENCH*/", () => workbench);
+  .replace("/*WORKBENCH*/", () => workbench)
+  .replace("/*ADVISOR*/", () => advisor);
 const guide = await source("docs/analysis.md");
 const hash = (x) => createHash("sha256").update(x).digest();
 const auth = hash(pw || ""),

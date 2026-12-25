@@ -64,6 +64,29 @@ test("private persistent inbox", async () => {
       await (await fetch(url + "/portal", { headers })).text(),
       /Run files/,
     );
+    const body = {
+      type: "revision",
+      data: {
+        title: "Example",
+        parent: "Original",
+        notes: "Test drive",
+        drive: "test.csv",
+        current: "yes",
+      },
+    };
+    assert.equal(
+      (
+        await fetch(url + "/garage", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      ).status,
+      201,
+    );
+    const snapshot = await (await fetch(url + "/garage", { headers })).json();
+    assert.equal(snapshot.installed, "Example");
+    assert.equal(snapshot.history[0].data.drive, "test.csv");
     const put = (name) =>
       fetch(url + "/inbox/" + name, { method: "POST", headers, body: csv });
     assert.equal((await put("test.csv")).status, 201);

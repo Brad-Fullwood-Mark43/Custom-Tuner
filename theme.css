@@ -507,3 +507,154 @@ header form button {
     font-size: clamp(24px, 7vw, 34px);
   }
 }
+[hidden] {
+  display: none !important;
+}
+nav button {
+  min-width: 0;
+}
+.lead {
+  margin: 26px 0 16px;
+}
+.lead h2,
+.focus h2 {
+  font-size: clamp(26px, 3.4vw, 40px);
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.kicker {
+  color: #ff7164;
+  letter-spacing: 1.6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1.1fr;
+  gap: 12px;
+}
+.tiles button {
+  text-align: left;
+  background: #202023;
+  border: 1px solid #39393d;
+  padding: 18px;
+  color: #c7c7ca;
+  font-size: 13px;
+  min-width: 0;
+}
+.tiles strong {
+  display: block;
+  color: white;
+  font: var(--display);
+  font-size: 25px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.tiles button:hover {
+  border-color: var(--red);
+}
+.focus {
+  border-left: 4px solid var(--red);
+  background: linear-gradient(115deg, #2c1c1c, #19191c 67%);
+}
+#todo button {
+  display: block;
+  border: 0;
+  border-top: 1px solid #39393d;
+  background: none;
+  color: white;
+  text-align: left;
+  width: 100%;
+  padding: 14px 0;
+}
+#todo button:hover,
+#ask a {
+  color: #ff766a;
+}
+#advisor select,
+#advisor input,
+#revision select,
+#revision input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 7px 0 16px;
+}
+#revision input[type="checkbox"] {
+  width: auto;
+  vertical-align: middle;
+}
+#revision label,
+#advisor label {
+  display: block;
+  min-width: 0;
+}
+#revision button,
+#ask > button,
+#exportDrive {
+  margin: 12px 4px 4px 0;
+}
+#checklist .line,
+#tuneList p,
+#answer p {
+  border-bottom: 1px solid #39393d;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+#tuneList span {
+  flex: 1;
+  min-width: 150px;
+}
+.good {
+  color: #8bdcb3;
+}
+#advisor h3,
+#advisor p,
+#issues,
+#history,
+#ask {
+  overflow-wrap: anywhere;
+}
+#promptText {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tiles button {
+    padding: 14px;
+  }
+  .tiles strong {
+    font-size: 21px;
+  }
+  nav button:after {
+    font-size: clamp(10px, 2.7vw, 13px);
+  }
+  .lead {
+    margin-top: 15px;
+  }
+  #latest {
+    width: 100%;
+  }
+}
+.tiles + .focus {
+  margin-top: 16px;
+}
+#advisor a {
+  display: inline-block;
+  padding: 8px 0;
+}
+#answer {
+  max-height: 32vh;
+  overflow: auto;
+}
+#revision input[type="checkbox"] {
+  height: 20px;
+  width: 20px;
+  min-height: 0;
+  margin: 10px 6px 10px 0;
+}
